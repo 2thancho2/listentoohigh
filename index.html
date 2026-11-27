@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Listen To Studio — 2than Music Review Companion</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans KR"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Studio base styles & subtle custom scrollbars */
+    :root {
+      color-scheme: light;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8f8f7;
+      color: #111111;
+      -webkit-font-smoothing: antialiased;
+    }
+    code, pre, textarea.code-font {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    /* Custom thin scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f1ef;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d4d4d0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #a3a39e;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#f8f8f7] text-neutral-900 selection:bg-yellow-300 selection:text-neutral-950">
+  <!-- Toast / Status Banner Container (No alert() or confirm()) -->
+  <div
+    id="toast-container"
+    class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+    aria-live="polite"
+  ></div>
+
+  <!-- Top Studio Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-neutral-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-neutral-950 text-white flex items-center justify-center font-black text-xs tracking-tighter shrink-0">
+          2T
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold tracking-tight text-base sm:text-lg text-neutral-950 truncate">
+              Listen To Studio
+            </span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
+              @2._.than
+            </span>
+          </div>
+          <p class="text-[11px] text-neutral-500 truncate hidden md:block">
+            음평 아카이브 이미지 카드 · 리뷰 JS 오브젝트 생성기
+          </p>
+        </div>
+      </div>
+
+      <!-- Top Utility Actions: 예시 불러오기 & 초기화 (비우기) -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button
+          id="btn-top-sample"
+          type="button"
+          onclick="loadSampleReviewData()"
+          class="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-300 hover:bg-amber-400 text-neutral-950 transition-colors cursor-pointer shrink-0"
+        >
+          예시 불러오기
+        </button>
+        <button
+          id="btn-top-clear"
+          type="button"
+          onclick="clearAllBlank()"
+          class="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 transition-colors cursor-pointer shrink-0"
+        >
+          초기화 (비우기)
+        </button>
+      </div>
+
+      <!-- Primary Mode Tabs -->
+      <nav class="flex items-center bg-neutral-100 p-1 rounded-xl border border-neutral-200/80 shrink-0" role="tablist">
+        <button
+          id="tab-post"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          onclick="switchMainTab('post')"
+          class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-neutral-950 text-white shadow-xs cursor-pointer"
+        >
+          게시물 만들기
+        </button>
+        <button
+          id="tab-code"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          onclick="switchMainTab('code')"
+          class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-neutral-600 hover:text-neutral-950 cursor-pointer"
+        >
+          코드 만들기
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- =====================================================================
+         MODE 1: 게시물 만들기 (Image Card Generator Only)
+    ====================================================================== -->
+    <section id="section-post" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-3.5 rounded-2xl border border-neutral-200 shadow-2xs">
+        <div class="text-xs sm:text-sm font-bold text-neutral-900">
+          리뷰 이미지 카드 생성기
+        </div>
+        <div class="text-xs text-neutral-500">
+          1080×1080 스퀘어 포맷 · 실시간 캔버스 렌더링
+        </div>
+      </div>
+
+      <div id="panel-card" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Controls -->
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-neutral-200 p-5 sm:p-6 space-y-5 shadow-2xs">
+          <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-neutral-950">이미지 카드 설정</h2>
+              <p class="text-xs text-neutral-500 mt-0.5">
+                사진 주소나 로컬 이미지를 넣고 하이라이트·그라데이션 리뷰 카드를 만듭니다.
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick="clearCardInputs()"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition-colors cursor-pointer"
+            >
+              카드 비우기
+            </button>
+          </div>
+
+          <!-- Image URL + Local File Upload -->
+          <div class="space-y-2.5">
+            <label for="card-image-url" class="block text-xs font-semibold text-neutral-800">
+              커버 / 배경 사진 주소 (URL)
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="card-image-url"
+                type="url"
+                value=""
+                placeholder="https://example.com/cover.jpg"
+                oninput="scheduleCardRender()"
+                class="flex-1 px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              />
+              <label
+                class="px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-neutral-50 hover:bg-neutral-100 text-xs font-semibold text-neutral-800 flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+              >
+                <span>파일 업로드</span>
+                <input
+                  id="card-file-input"
+                  type="file"
+                  accept="image/*"
+                  onchange="handleCardFileUpload(event)"
+                  class="hidden"
+                />
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+              <span id="card-cors-status">외부 이미지 CORS 차단 시 자동으로 프록시/안전 폴백을 시도합니다.</span>
+              <label class="inline-flex items-center gap-1.5 text-neutral-700 font-medium cursor-pointer">
+                <input
+                  id="card-use-proxy"
+                  type="checkbox"
+                  checked
+                  onchange="scheduleCardRender()"
+                  class="rounded border-neutral-300 text-neutral-950 focus:ring-neutral-900"
+                />
+                <span>CORS 프록시 폴백 사용</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Artist & Album Title -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="card-artist" class="block text-xs font-semibold text-neutral-800 mb-1.5">
+                아티스트 이름 (하이라이트 박스)
+              </label>
+              <input
+                id="card-artist"
+                type="text"
+                value=""
+                placeholder="예: 바밍타이거 / 려진"
+                oninput="scheduleCardRender()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-sm font-bold text-neutral-950 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              />
+            </div>
+
+            <div>
+              <label for="card-album" class="block text-xs font-semibold text-neutral-800 mb-1.5">
+                앨범 이름 (&lt;제목&gt; 형태로 표시)
+              </label>
+              <input
+                id="card-album"
+                type="text"
+                value=""
+                placeholder="예: Your Favorite"
+                oninput="scheduleCardRender()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              />
+            </div>
+          </div>
+
+          <!-- Rating, Badge, Footer -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="card-rating" class="block text-xs font-semibold text-neutral-800 mb-1.5">
+                평점 (예: 3.5, 4)
+              </label>
+              <input
+                id="card-rating"
+                type="text"
+                value=""
+                placeholder="예: 3.5"
+                oninput="scheduleCardRender()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-sm font-semibold text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              />
+            </div>
+
+            <div>
+              <label for="card-badge" class="block text-xs font-semibold text-neutral-800 mb-1.5">
+                코너 숫자 / 뱃지
+              </label>
+              <input
+                id="card-badge"
+                type="text"
+                value=""
+                placeholder="예: 1 (비우면 숨김)"
+                oninput="scheduleCardRender()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              />
+            </div>
+
+            <div>
+              <label for="card-footer" class="block text-xs font-semibold text-neutral-800 mb-1.5">
+                하단 크레딧
+              </label>
+              <input
+                id="card-footer"
+                type="text"
+                value=""
+                placeholder="예: written by @2._.than"
+                oninput="scheduleCardRender()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              />
+            </div>
+          </div>
+
+          <!-- Visual Fine-Tuning Options -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div>
+              <label for="card-highlight-color" class="block text-xs font-semibold text-neutral-800 mb-1.5">
+                하이라이트 박스 색상
+              </label>
+              <div class="flex items-center gap-2">
+                <input
+                  id="card-highlight-color"
+                  type="color"
+                  value="#facc15"
+                  oninput="scheduleCardRender()"
+                  class="w-10 h-10 rounded-lg border border-neutral-300 cursor-pointer bg-white p-0.5"
+                />
+                <select
+                  id="card-highlight-preset"
+                  onchange="applyHighlightPreset(this.value)"
+                  class="flex-1 px-3 py-2 rounded-xl border border-neutral-300 bg-white text-xs text-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                >
+                  <option value="#facc15">비비드 옐로우 (기본)</option>
+                  <option value="#fde047">라이트 옐로우</option>
+                  <option value="#a3e635">라임 그린</option>
+                  <option value="#38bdf8">스카이 블루</option>
+                  <option value="#f472b6">네온 핑크</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="card-gradient-strength" class="block text-xs font-semibold text-neutral-800 mb-1.5">
+                하단 다크 그라데이션 강도 (<span id="card-gradient-val">68%</span>)
+              </label>
+              <input
+                id="card-gradient-strength"
+                type="range"
+                min="20"
+                max="95"
+                value="68"
+                oninput="updateGradientLabel(); scheduleCardRender();"
+                class="w-full accent-neutral-950 mt-2.5 cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <!-- Download Action -->
+          <div class="pt-2 flex flex-col sm:flex-row gap-3">
+            <button
+              id="btn-download-png"
+              type="button"
+              onclick="downloadCardPng()"
+              class="flex-1 py-3 px-4 rounded-xl bg-neutral-950 hover:bg-neutral-800 active:scale-[0.99] text-white font-bold text-sm transition-all shadow-xs cursor-pointer"
+            >
+              PNG 이미지 다운로드 (1080×1080)
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Live Canvas Preview -->
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-neutral-200 p-5 sm:p-6 space-y-4 shadow-2xs">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-neutral-950">최종 결과물 미리보기</h3>
+              <p class="text-xs text-neutral-500">실제 다운로드되는 1080×1080 캔버스 결과물입니다.</p>
+            </div>
+            <span id="card-render-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-700">
+              READY
+            </span>
+          </div>
+
+          <div class="w-full max-w-[520px] mx-auto aspect-square rounded-xl overflow-hidden border border-neutral-200 bg-neutral-900 shadow-sm">
+            <canvas
+              id="post-card-canvas"
+              class="w-full h-full block"
+            ></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         MODE 2: 코드 만들기 (Review JS Object Generator)
+    ====================================================================== -->
+    <section id="section-code" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-4 rounded-2xl border border-neutral-200 shadow-2xs">
+        <div>
+          <h2 class="text-base font-bold text-neutral-950">리뷰 JS 오브젝트 생성기</h2>
+          <p class="text-xs text-neutral-500">
+            입력한 값으로 음평 사이트 데이터 스키마에 맞춘 코드를 즉시 생성하고 복사합니다. (유명도 = 평점 × 20 자동 계산)
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="loadSampleReviewData()"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-300 hover:bg-amber-400 text-neutral-950 transition-colors cursor-pointer"
+          >
+            예시 불러오기
+          </button>
+          <button
+            type="button"
+            onclick="clearAllBlank()"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-neutral-50 text-neutral-600 border border-neutral-300 transition-colors cursor-pointer"
+          >
+            초기화 (비우기)
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <!-- Left Form & Tracks Editor -->
+        <div class="xl:col-span-6 space-y-6">
+          <!-- Album / Review Metadata Card -->
+          <div class="bg-white rounded-2xl border border-neutral-200 p-5 sm:p-6 space-y-4 shadow-2xs">
+            <h3 class="text-sm font-bold text-neutral-950 border-b border-neutral-100 pb-2.5">
+              앨범 및 리뷰 기본 정보
+            </h3>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+              <div>
+                <label for="rev-id" class="block text-xs font-semibold text-neutral-700 mb-1">id</label>
+                <input
+                  id="rev-id"
+                  type="number"
+                  value=""
+                  placeholder="2"
+                  oninput="updateGeneratedCode()"
+                  class="w-full px-3 py-2 rounded-xl border border-neutral-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+              </div>
+
+              <div>
+                <label for="rev-artist-id" class="block text-xs font-semibold text-neutral-700 mb-1">artistId</label>
+                <input
+                  id="rev-artist-id"
+                  type="number"
+                  value=""
+                  placeholder="2"
+                  oninput="updateGeneratedCode()"
+                  class="w-full px-3 py-2 rounded-xl border border-neutral-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+              </div>
+
+              <div>
+                <label for="rev-rating" class="block text-xs font-semibold text-neutral-700 mb-1">rating (평점)</label>
+                <input
+                  id="rev-rating"
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="10"
+                  value=""
+                  placeholder="3.5"
+                  oninput="handleRatingChange()"
+                  class="w-full px-3 py-2 rounded-xl border border-neutral-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+              </div>
+
+              <div>
+                <label for="rev-popularity" class="block text-xs font-semibold text-neutral-700 mb-1">
+                  popularity (×20 자동)
+                </label>
+                <input
+                  id="rev-popularity"
+                  type="number"
+                  value=""
+                  placeholder="자동 계산"
+                  oninput="handlePopularityDirectInput()"
+                  class="w-full px-3 py-2 rounded-xl border border-neutral-300 bg-neutral-50 text-sm font-mono text-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="rev-title" class="block text-xs font-semibold text-neutral-700 mb-1">title (앨범 제목)</label>
+                <input
+                  id="rev-title"
+                  type="text"
+                  value=""
+                  placeholder="예: Your Favorite"
+                  oninput="updateGeneratedCode()"
+                  class="w-full px-3 py-2 rounded-xl border border-neutral-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+              </div>
+
+              <div>
+                <label for="rev-writer" class="block text-xs font-semibold text-neutral-700 mb-1">writer (작성 리스너)</label>
+                <input
+                  id="rev-writer"
+                  type="text"
+                  value=""
+                  placeholder="예: 최이든"
+                  oninput="updateGeneratedCode()"
+                  class="w-full px-3 py-2 rounded-xl border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div>
+                <label for="rev-type" class="block text-xs font-semibold text-neutral-700 mb-1">type (EP/LP/Single)</label>
+                <input
+                  id="rev-type"
+                  type="text"
+                  value=""
+                  placeholder="EP"
+                  oninput="updateGeneratedCode()"
+                  class="w-full px-3 py-2 rounded-xl border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+              </div>
+
+              <div>
+                <label for="rev-genre" class="block text-xs font-semibold text-neutral-700 mb-1">genre (장르)</label>
+                <input
+                  id="rev-genre"
+                  type="text"
+                  value=""
+                  placeholder="예: R&B,Soul"
+                  oninput="updateGeneratedCode()"
+                  class="w-full px-3 py-2 rounded-xl border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+              </div>
+
+              <div>
+                <label for="rev-release-date" class="block text-xs font-semibold text-neutral-700 mb-1">releaseDate</label>
+                <input
+                  id="rev-release-date"
+                  type="text"
+                  value=""
+                  placeholder="YYYY-MM-DD"
+                  oninput="updateGeneratedCode()"
+                  class="w-full px-3 py-2 rounded-xl border border-neutral-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="rev-cover-url" class="block text-xs font-semibold text-neutral-700 mb-1">coverUrl</label>
+              <input
+                id="rev-cover-url"
+                type="text"
+                value=""
+                placeholder="https://..."
+                oninput="updateGeneratedCode()"
+                class="w-full px-3 py-2 rounded-xl border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              />
+            </div>
+
+            <div>
+              <label for="rev-youtube-id" class="block text-xs font-semibold text-neutral-700 mb-1">
+                youtubeId (유튜브 URL 붙여넣기 시 11자리 ID 자동 추출)
+              </label>
+              <input
+                id="rev-youtube-id"
+                type="text"
+                value=""
+                placeholder="유튜브 URL 또는 11자리 영상 ID"
+                oninput="handleAlbumYoutubeInput(this)"
+                class="w-full px-3 py-2 rounded-xl border border-neutral-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              />
+            </div>
+
+            <div>
+              <label for="rev-summary" class="block text-xs font-semibold text-neutral-700 mb-1">summary (총평 / 요약)</label>
+              <textarea
+                id="rev-summary"
+                rows="4"
+                placeholder="앨범 총평을 입력하세요."
+                oninput="updateGeneratedCode()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- Dynamic Tracks List -->
+          <div class="bg-white rounded-2xl border border-neutral-200 p-5 sm:p-6 space-y-4 shadow-2xs">
+            <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+              <div>
+                <h3 class="text-sm font-bold text-neutral-950">트랙 목록 (tracks)</h3>
+                <p class="text-xs text-neutral-500">트랙 추가, 순서 이동, 삭제 및 유튜브 URL ID 추출을 지원합니다.</p>
+              </div>
+              <button
+                type="button"
+                onclick="addTrackItem()"
+                class="px-3.5 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                + 트랙 추가
+              </button>
+            </div>
+
+            <div id="tracks-container" class="space-y-4"></div>
+          </div>
+        </div>
+
+        <!-- Right Live Code Output -->
+        <div class="xl:col-span-6 xl:sticky xl:top-20 bg-white rounded-2xl border border-neutral-200 p-5 sm:p-6 space-y-4 shadow-2xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-neutral-950">생성된 JS 오브젝트 코드</h3>
+              <p class="text-xs text-neutral-500">스키마 주석과 들여쓰기가 유지된 복붙용 코드입니다.</p>
+            </div>
+            <button
+              id="btn-copy-code"
+              type="button"
+              onclick="copyGeneratedCode()"
+              class="px-4 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 active:scale-[0.99] text-white text-xs sm:text-sm font-bold transition-all cursor-pointer"
+            >
+              코드 복사하기
+            </button>
+          </div>
+
+          <div class="relative rounded-xl overflow-hidden border border-neutral-800 bg-neutral-950">
+            <div class="flex items-center justify-between px-3.5 py-2 bg-neutral-900 border-b border-neutral-800 text-[11px] font-mono text-neutral-400">
+              <span>review-item.js</span>
+              <span id="code-line-count">0 lines</span>
+            </div>
+            <pre
+              id="generated-code-output"
+              class="p-4 text-xs sm:text-[13px] leading-relaxed text-neutral-100 overflow-x-auto max-h-[72vh] select-all"
+            ></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * GLOBAL STATE & UTILITIES
+     * =========================================================================
+     */
+    const SAMPLE_REVIEW_DATA = {
+      id: 2,
+      artistId: 2,
+      artist: '려진',
+      title: 'Your Favorite',
+      coverUrl: 'https://i.ytimg.com/vi/TW2hROMRxG4/maxresdefault.jpg',
+      writer: '최이든',
+      type: 'EP',
+      genre: 'R&B,Soul',
+      rating: 3.5,
+      releaseDate: '2026-05-01',
+      youtubeId: 'JUhtTCIZ0jc',
+      summary:
+        "솔직한 짝사랑 서사가 다섯 곡에 잘 녹아든 첫 미니앨범. 타이틀 '파란불'을 비롯해 귀에 붙는 트랙들이 있지만, 곡 간 완성도 기복이 있고 프로덕션 색깔이 다소 무난한 R&B 문법에 머무른다. 평균 이상은 확실히 하지만 강렬한 개성으로 각인되기엔 한 끗 아쉬운, 양호한 데뷔작.",
+      tracks: [
+        {
+          num: 1,
+          title: 'ㅠuㅠ',
+          credits: '작곡 려진, 신준, PATEKO(파테코) / 작사 려진, 고래(GORAE), 신준',
+          desc: "려진의 데뷔 싱글이자 EP의 첫 곡. 감정을 과도하게 드러내지 않는 담백한 보컬 위로, 설렘과 망설임이 동시에 존재하는 감정선을 그린다. 제목의 이모티콘 'ㅠuㅠ' 자체가 울고 싶은데 웃음으로 넘기는 화자의 태도를 시각적으로 압축해 보여주는 장치로 읽힌다.",
+          youtubeId: 'fxclyLF1HIc'
+        },
+        {
+          num: 2,
+          title: '유영',
+          credits: '작곡 PATEKO(파테코), BYDOR ARCHIVE, Stally / 작사 려진, GWON, BYDOR ARCHIVE',
+          desc: "'헤엄치듯 떠다닌다'는 제목처럼, 관계의 방향을 정하지 못한 채 감정 사이를 표류하는 화자를 그린 곡. 직설적인 고백 대신 물 위를 떠다니는 이미지로 마음의 상태를 은유한 게 특징이다.",
+          youtubeId: 'TW2hROMRxG4'
+        },
+        {
+          num: 3,
+          title: '파란불',
+          credits: '작곡 PATEKO(파테코), 최영훈, BYDOR ARCHIVE, Stally / 작사 BYDOR ARCHIVE',
+          desc: "EP의 타이틀곡. '파란불(초록불)'을 신호등의 '가도 좋다'는 신호로 활용해, 고백해도 되는지 눈치를 보는 짝사랑의 심리를 담았다. 앨범 소개 문구인 '당신의 최애가 되고 싶다'는 정서와 가장 직접적으로 맞닿아 있는 트랙이다.",
+          youtubeId: 'xI0gYvoLt7g'
+        },
+        {
+          num: 4,
+          title: ' 한번만 (Feat. 윤민)',
+          credits: '작곡 Chan, 윤민, PATEKO(파테코), Stally, BYDOR ARCHIVE / 작사 려진, 고래(GORAE), 윤민',
+          desc: "제목 그대로 '딱 한 번만이라도' 마음을 전하고 싶은 절실함을 담은 곡. 윤민과의 피처링 보컬이 대화하듯 주고받는 구성이라, 혼자만의 고백이 아니라 두 사람의 감정이 교차하는 느낌을 준다.",
+          youtubeId: 'rYztW-LOkdo'
+        },
+        {
+          num: 5,
+          title: '일방통행 (Feat. 황세현)',
+          credits: '작곡 황세현, HAAN / 작사 황세현',
+          desc: "EP를 닫는 마지막 트랙이자 려진의 두번째 싱글. 상대의 마음을 다 알 것 같으면서도 확신할 수 없어 계속 헷갈리기만 하는 상황을, '일방통행'이라는 도로 표지 이미지로 표현했다. 나만 다가가고 상대는 방향을 바꿔버리는 관계를 그리며, 그동안 앨범을 관통해온 짝사랑 서사를 씁쓸하게 마무리 짓는다.",
+          youtubeId: 'o-F1cKl9bmA'
+        }
+      ]
+    };
+
+    let reviewTracks = [];
+    let cardUploadedDataUrl = null;
+    let cardRenderTimer = null;
+    let cardRenderToken = 0;
+
+    /**
+     * Non-blocking toast notification helper (never uses alert/confirm).
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      const toneClass =
+        type === 'error'
+          ? 'bg-red-950 text-red-50 border-red-800'
+          : type === 'success'
+            ? 'bg-neutral-950 text-white border-neutral-800'
+            : 'bg-neutral-900 text-neutral-100 border-neutral-700';
+
+      toast.className = `px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium shadow-lg transition-all duration-200 pointer-events-auto ${toneClass}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 3000);
+    }
+
+    /**
+     * Extracts a 11-character YouTube video ID from various URL formats or raw IDs.
+     */
+    function extractYoutubeId(input) {
+      if (!input) return '';
+      const trimmed = String(input).trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+        return trimmed;
+      }
+      const patterns = [
+        /(?:youtube\.com\/watch\?.*v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/|youtube\.com\/shorts\/|youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/,
+        /[?&]v=([a-zA-Z0-9_-]{11})/
+      ];
+      for (const re of patterns) {
+        const match = trimmed.match(re);
+        if (match && match[1]) return match[1];
+      }
+      return trimmed;
+    }
+
+    /**
+     * Escapes strings safely for double-quoted JS string literals while keeping Korean & punctuation clean.
+     */
+    function escapeJsString(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\r?\n/g, '\\n');
+    }
+
+    /**
+     * Computes popularity automatically as rating * 20 (rounded cleanly to avoid floating-point noise).
+     */
+    function computePopularityFromRating(ratingInput) {
+      const raw = String(ratingInput ?? '').trim();
+      if (raw === '') return 0;
+      const num = Number(raw);
+      if (Number.isNaN(num)) return 0;
+      return Math.round(num * 20 * 100) / 100;
+    }
+
+    /**
+     * =========================================================================
+     * MAIN TAB NAVIGATION
+     * =========================================================================
+     */
+    function switchMainTab(tabName) {
+      const isPost = tabName === 'post';
+      const tabPost = document.getElementById('tab-post');
+      const tabCode = document.getElementById('tab-code');
+      const secPost = document.getElementById('section-post');
+      const secCode = document.getElementById('section-code');
+
+      tabPost.setAttribute('aria-selected', String(isPost));
+      tabCode.setAttribute('aria-selected', String(!isPost));
+
+      if (isPost) {
+        tabPost.className =
+          'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-neutral-950 text-white shadow-xs cursor-pointer';
+        tabCode.className =
+          'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-neutral-600 hover:text-neutral-950 cursor-pointer';
+        secPost.classList.remove('hidden');
+        secCode.classList.add('hidden');
+        scheduleCardRender();
+      } else {
+        tabCode.className =
+          'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-neutral-950 text-white shadow-xs cursor-pointer';
+        tabPost.className =
+          'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-neutral-600 hover:text-neutral-950 cursor-pointer';
+        secCode.classList.remove('hidden');
+        secPost.classList.add('hidden');
+        updateGeneratedCode();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODE 1: IMAGE CARD GENERATOR (1080x1080 PNG)
+     * =========================================================================
+     */
+    function scheduleCardRender() {
+      clearTimeout(cardRenderTimer);
+      cardRenderTimer = setTimeout(() => {
+        renderReviewCardCanvas();
+      }, 60);
+    }
+
+    function updateGradientLabel() {
+      const slider = document.getElementById('card-gradient-strength');
+      const label = document.getElementById('card-gradient-val');
+      if (slider && label) {
+        label.textContent = `${slider.value}%`;
+      }
+    }
+
+    function applyHighlightPreset(hex) {
+      const colorInput = document.getElementById('card-highlight-color');
+      if (colorInput) {
+        colorInput.value = hex;
+      }
+      scheduleCardRender();
+    }
+
+    function clearCardInputs() {
+      cardUploadedDataUrl = null;
+      document.getElementById('card-image-url').value = '';
+      document.getElementById('card-artist').value = '';
+      document.getElementById('card-album').value = '';
+      document.getElementById('card-rating').value = '';
+      document.getElementById('card-badge').value = '';
+      document.getElementById('card-footer').value = '';
+      document.getElementById('card-file-input').value = '';
+      document.getElementById('card-cors-status').textContent =
+        '외부 이미지 CORS 차단 시 자동으로 프록시/안전 폴백을 시도합니다.';
+      renderReviewCardCanvas();
+    }
+
+    function handleCardFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        cardUploadedDataUrl = e.target.result;
+        document.getElementById('card-cors-status').textContent = `업로드된 로컬 파일 사용 중: ${file.name}`;
+        renderReviewCardCanvas();
+        showToast('로컬 이미지를 카드에 적용했습니다.', 'success');
+      };
+      reader.onerror = () => {
+        showToast('파일을 읽는 중 오류가 발생했습니다.', 'error');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    /**
+     * Loads an image with optional crossOrigin attribute.
+     */
+    function loadImagePromise(src, useCors = true, timeoutMs = 6000) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            reject(new Error('Image load timeout'));
+          }
+        }, timeoutMs);
+
+        img.onload = () => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(img);
+          }
+        };
+        img.onerror = () => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            reject(new Error('Image load failed'));
+          }
+        };
+
+        if (useCors) {
+          img.crossOrigin = 'anonymous';
+        }
+        img.src = src;
+      });
+    }
+
+    /**
+     * Resolves an image for canvas drawing, trying direct CORS, then CORS proxy fallback,
+     * and finally falling back to a clean stylized background if blocked.
+     */
+    async function resolveCardBackgroundImage(rawUrl, useProxy) {
+      if (cardUploadedDataUrl) {
+        const img = await loadImagePromise(cardUploadedDataUrl, false);
+        return { img, tainted: false, sourceLabel: 'LOCAL_FILE' };
+      }
+
+      const url = (rawUrl || '').trim();
+      if (!url) {
+        return { img: null, tainted: false, sourceLabel: 'BLANK_CANVAS' };
+      }
+
+      try {
+        const img = await loadImagePromise(url, true, 5000);
+        return { img, tainted: false, sourceLabel: 'DIRECT_CORS' };
+      } catch (_) {
+        // Fallback to proxy below
+      }
+
+      if (useProxy && /^https?:\/\//i.test(url)) {
+        const stripped = url.replace(/^https?:\/\//i, '');
+        const proxyCandidates = [
+          `https://images.weserv.nl/?url=${encodeURIComponent(stripped)}&w=1080&h=1080&fit=cover`,
+          `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`
+        ];
+
+        for (const proxyUrl of proxyCandidates) {
+          try {
+            const img = await loadImagePromise(proxyUrl, true, 6500);
+            return { img, tainted: false, sourceLabel: 'PROXY_CORS' };
+          } catch (_) {
+            // Try next candidate
+          }
+        }
+      }
+
+      try {
+        const img = await loadImagePromise(url, false, 4500);
+        return { img, tainted: true, sourceLabel: 'UNTAINTED_PREVIEW_ONLY' };
+      } catch (_) {
+        return { img: null, tainted: false, sourceLabel: 'FALLBACK_GRADIENT' };
+      }
+    }
+
+    /**
+     * Draws cover-fit image onto a canvas context.
+     */
+    function drawCoverImage(ctx, img, width, height) {
+      const iw = img.naturalWidth || img.width || width;
+      const ih = img.naturalHeight || img.height || height;
+      const scale = Math.max(width / iw, height / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const dx = (width - dw) / 2;
+      const dy = (height - dh) / 2;
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
+
+    /**
+     * Wraps text into lines respecting maxWidth.
+     */
+    function wrapTextLines(ctx, text, maxWidth) {
+      const paragraphs = String(text || '').split('\n');
+      const lines = [];
+      for (const para of paragraphs) {
+        if (!para.trim()) {
+          lines.push('');
+          continue;
+        }
+        const words = para.split(' ');
+        let current = '';
+        for (const word of words) {
+          const testLine = current ? `${current} ${word}` : word;
+          if (ctx.measureText(testLine).width <= maxWidth || !current) {
+            current = testLine;
+          } else {
+            lines.push(current);
+            current = word;
+          }
+        }
+        if (current) lines.push(current);
+      }
+      return lines;
+    }
+
+    /**
+     * Renders the 1080x1080 music review card.
+     */
+    async function renderReviewCardCanvas() {
+      const token = ++cardRenderToken;
+      const canvas = document.getElementById('post-card-canvas');
+      if (!canvas) return;
+
+      const size = 1080;
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const rawUrl = document.getElementById('card-image-url').value.trim();
+      const artist = document.getElementById('card-artist').value.trim();
+      const albumRaw = document.getElementById('card-album').value.trim();
+      const ratingRaw = document.getElementById('card-rating').value.trim();
+      const badgeText = document.getElementById('card-badge').value.trim();
+      const footerText = document.getElementById('card-footer').value.trim();
+      const highlightColor = document.getElementById('card-highlight-color').value || '#facc15';
+      const gradPct = parseInt(document.getElementById('card-gradient-strength').value || '68', 10);
+      const useProxy = document.getElementById('card-use-proxy').checked;
+
+      const statusBadge = document.getElementById('card-render-badge');
+      const corsStatus = document.getElementById('card-cors-status');
+
+      const { img, tainted, sourceLabel } = await resolveCardBackgroundImage(rawUrl, useProxy);
+      if (token !== cardRenderToken) return;
+
+      ctx.clearRect(0, 0, size, size);
+
+      if (img) {
+        try {
+          drawCoverImage(ctx, img, size, size);
+        } catch (_) {
+          drawFallbackStudioBackground(ctx, size);
+        }
+      } else {
+        drawFallbackStudioBackground(ctx, size);
+      }
+
+      if (badgeText) {
+        ctx.save();
+        ctx.font = '900 220px "Inter", "Noto Sans KR", sans-serif';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(badgeText, size - 56, size - 135);
+        ctx.restore();
+      }
+
+      const alphaStrong = Math.min(0.96, Math.max(0.25, gradPct / 100));
+      const alphaMid = Math.min(0.75, alphaStrong * 0.52);
+      const grad = ctx.createLinearGradient(0, size * 0.36, 0, size);
+      grad.addColorStop(0, 'rgba(10, 10, 10, 0)');
+      grad.addColorStop(0.55, `rgba(10, 10, 10, ${alphaMid.toFixed(3)})`);
+      grad.addColorStop(1, `rgba(10, 10, 10, ${alphaStrong.toFixed(3)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      const padX = 56;
+      const contentMaxWidth = size - padX * 2 - 140;
+      let cursorY = size - 150;
+
+      if (footerText) {
+        ctx.save();
+        ctx.font = '500 34px "Inter", "Noto Sans KR", sans-serif';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(footerText, padX, size - 54);
+        ctx.restore();
+      }
+
+      if (ratingRaw) {
+        const ratingDisplay = /^평점\s*/.test(ratingRaw) ? ratingRaw : `평점 ${ratingRaw}`;
+        ctx.save();
+        ctx.font = '800 68px "Inter", "Noto Sans KR", sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 4;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        const ratingLines = wrapTextLines(ctx, ratingDisplay, contentMaxWidth);
+        for (let i = ratingLines.length - 1; i >= 0; i--) {
+          ctx.fillText(ratingLines[i], padX, cursorY);
+          cursorY -= 80;
+        }
+        ctx.restore();
+      }
+
+      if (albumRaw) {
+        const formattedAlbum =
+          albumRaw.startsWith('<') && albumRaw.endsWith('>') ? albumRaw : `<${albumRaw}>`;
+        ctx.save();
+        ctx.font = 'italic 800 72px "Inter", "Noto Sans KR", sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+        ctx.shadowBlur = 16;
+        ctx.shadowOffsetY = 4;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        const albumLines = wrapTextLines(ctx, formattedAlbum, contentMaxWidth);
+        for (let i = albumLines.length - 1; i >= 0; i--) {
+          ctx.fillText(albumLines[i], padX, cursorY);
+          cursorY -= 84;
+        }
+        ctx.restore();
+      }
+
+      if (artist) {
+        ctx.save();
+        ctx.font = '800 74px "Inter", "Noto Sans KR", sans-serif';
+        const artistLines = wrapTextLines(ctx, artist, contentMaxWidth);
+        const boxPadX = 18;
+        const boxHeight = 88;
+        const lineGap = 10;
+
+        for (let i = artistLines.length - 1; i >= 0; i--) {
+          const line = artistLines[i];
+          const textWidth = ctx.measureText(line).width;
+          const boxWidth = textWidth + boxPadX * 2;
+          const boxTop = cursorY - boxHeight + 16;
+
+          ctx.fillStyle = highlightColor;
+          ctx.fillRect(padX - 6, boxTop, boxWidth, boxHeight);
+
+          ctx.fillStyle = '#0a0a0a';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText(line, padX - 6 + boxPadX, cursorY);
+
+          cursorY -= boxHeight + lineGap;
+        }
+        ctx.restore();
+      }
+
+      if (statusBadge) {
+        statusBadge.textContent = tainted ? 'CORS_RESTRICTED' : sourceLabel;
+      }
+      if (corsStatus && !cardUploadedDataUrl) {
+        if (tainted) {
+          corsStatus.textContent =
+            '외부 서버가 CORS 헤더를 막아 미리보기만 표시됩니다. PNG 저장이 막히면 로컬 파일 업로드를 이용하세요.';
+        } else if (sourceLabel === 'PROXY_CORS') {
+          corsStatus.textContent = 'CORS 프록시를 통해 이미지를 안전하게 불러와 PNG 내보내기가 가능합니다.';
+        } else if (sourceLabel === 'BLANK_CANVAS') {
+          corsStatus.textContent = '사진 주소를 입력하거나 파일을 업로드하면 배경이 표시됩니다.';
+        } else {
+          corsStatus.textContent = '이미지가 정상 로드되었습니다. PNG 다운로드가 가능합니다.';
+        }
+      }
+    }
+
+    function drawFallbackStudioBackground(ctx, size) {
+      const bgGrad = ctx.createLinearGradient(0, 0, size, size);
+      bgGrad.addColorStop(0, '#18181b');
+      bgGrad.addColorStop(0.5, '#27272a');
+      bgGrad.addColorStop(1, '#09090b');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, size, size);
+    }
+
+    async function downloadCardPng() {
+      await renderReviewCardCanvas();
+      const canvas = document.getElementById('post-card-canvas');
+      const album = (document.getElementById('card-album').value || 'review-card')
+        .trim()
+        .replace(/[^a-zA-Z0-9가-힣_-]+/g, '_')
+        .slice(0, 40);
+
+      try {
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            showToast('이미지 생성에 실패했습니다.', 'error');
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${album || 'review-card'}_1080.png`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast('PNG 카드가 다운로드되었습니다.', 'success');
+        }, 'image/png');
+      } catch (err) {
+        showToast(
+          '외부 이미지 CORS 제한으로 PNG 저장이 차단되었습니다. 로컬 파일 업로드 또는 다른 이미지 주소를 사용해 주세요.',
+          'error'
+        );
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODE 2: REVIEW JS OBJECT GENERATOR
+     * =========================================================================
+     */
+    function handleRatingChange() {
+      const ratingEl = document.getElementById('rev-rating');
+      const popEl = document.getElementById('rev-popularity');
+      const raw = ratingEl.value.trim();
+
+      if (raw === '') {
+        popEl.value = '';
+      } else {
+        popEl.value = String(computePopularityFromRating(raw));
+      }
+      updateGeneratedCode();
+    }
+
+    function handlePopularityDirectInput() {
+      // Allow manual edit if user types directly into popularity, while rating * 20 updates automatically on rating input
+      updateGeneratedCode();
+    }
+
+    function handleAlbumYoutubeInput(inputEl) {
+      const extracted = extractYoutubeId(inputEl.value);
+      if (extracted && extracted !== inputEl.value.trim()) {
+        inputEl.value = extracted;
+        showToast(`유튜브 ID "${extracted}"를 추출했습니다.`);
+      }
+      updateGeneratedCode();
+    }
+
+    function addTrackItem() {
+      const nextNum = reviewTracks.length + 1;
+      reviewTracks.push({
+        num: nextNum,
+        title: '',
+        credits: '',
+        desc: '',
+        youtubeId: ''
+      });
+      renderTracksEditor();
+      updateGeneratedCode();
+    }
+
+    function removeTrackItem(index) {
+      reviewTracks.splice(index, 1);
+      reviewTracks.forEach((tr, idx) => {
+        tr.num = idx + 1;
+      });
+      renderTracksEditor();
+      updateGeneratedCode();
+    }
+
+    function moveTrackItem(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= reviewTracks.length) return;
+      const temp = reviewTracks[index];
+      reviewTracks[index] = reviewTracks[target];
+      reviewTracks[target] = temp;
+      reviewTracks.forEach((tr, idx) => {
+        tr.num = idx + 1;
+      });
+      renderTracksEditor();
+      updateGeneratedCode();
+    }
+
+    function onTrackFieldChange(index, field, value) {
+      if (!reviewTracks[index]) return;
+      if (field === 'num') {
+        reviewTracks[index].num = parseInt(value || '0', 10);
+      } else if (field === 'youtubeId') {
+        reviewTracks[index].youtubeId = extractYoutubeId(value) || value.trim();
+      } else {
+        reviewTracks[index][field] = value;
+      }
+      updateGeneratedCode();
+    }
+
+    function extractTrackYoutubeFromInput(index) {
+      const inputEl = document.getElementById(`track-yt-${index}`);
+      if (!inputEl) return;
+      const id = extractYoutubeId(inputEl.value);
+      if (id) {
+        inputEl.value = id;
+        reviewTracks[index].youtubeId = id;
+        updateGeneratedCode();
+        showToast(`트랙 #${reviewTracks[index].num} 유튜브 ID "${id}" 추출 완료`);
+      } else {
+        showToast('유효한 유튜브 URL 또는 11자리 ID를 입력해 주세요.', 'error');
+      }
+    }
+
+    function renderTracksEditor() {
+      const container = document.getElementById('tracks-container');
+      if (!container) return;
+
+      if (reviewTracks.length === 0) {
+        container.innerHTML =
+          '<div class="text-xs text-neutral-400 py-4 text-center border border-dashed border-neutral-200 rounded-xl">트랙이 비어 있습니다. "+ 트랙 추가" 또는 "예시 불러오기"를 눌러주세요.</div>';
+        return;
+      }
+
+      container.innerHTML = reviewTracks
+        .map((tr, idx) => {
+          return `
+            <div class="p-4 rounded-xl border border-neutral-200 bg-[#fafafa] space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-neutral-900">
+                  TRACK #${tr.num}
+                </span>
+                <div class="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onclick="moveTrackItem(${idx}, -1)"
+                    ${idx === 0 ? 'disabled' : ''}
+                    class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-neutral-300 text-neutral-700 disabled:opacity-35 hover:bg-neutral-100 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    onclick="moveTrackItem(${idx}, 1)"
+                    ${idx === reviewTracks.length - 1 ? 'disabled' : ''}
+                    class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-neutral-300 text-neutral-700 disabled:opacity-35 hover:bg-neutral-100 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    onclick="removeTrackItem(${idx})"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    삭제
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-[11px] font-semibold text-neutral-600 mb-1">num</label>
+                  <input
+                    type="number"
+                    value="${tr.num}"
+                    oninput="onTrackFieldChange(${idx}, 'num', this.value)"
+                    class="w-full px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                  />
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block text-[11px] font-semibold text-neutral-600 mb-1">title (트랙 제목)</label>
+                  <input
+                    type="text"
+                    value="${escapeHtmlAttr(tr.title)}"
+                    placeholder="예: 유영"
+                    oninput="onTrackFieldChange(${idx}, 'title', this.value)"
+                    class="w-full px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-neutral-600 mb-1">credits (작곡 / 작사 / 편곡)</label>
+                <input
+                  type="text"
+                  value="${escapeHtmlAttr(tr.credits)}"
+                  placeholder="작곡 ... / 작사 ..."
+                  oninput="onTrackFieldChange(${idx}, 'credits', this.value)"
+                  class="w-full px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-neutral-600 mb-1">youtubeId (트랙 전용 링크)</label>
+                <div class="flex gap-2">
+                  <input
+                    id="track-yt-${idx}"
+                    type="text"
+                    value="${escapeHtmlAttr(tr.youtubeId)}"
+                    placeholder="유튜브 URL 또는 11자리 ID"
+                    oninput="onTrackFieldChange(${idx}, 'youtubeId', this.value)"
+                    class="flex-1 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                  />
+                  <button
+                    type="button"
+                    onclick="extractTrackYoutubeFromInput(${idx})"
+                    class="px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-[11px] font-semibold text-neutral-800 shrink-0 cursor-pointer"
+                  >
+                    ID 추출
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-neutral-600 mb-1">desc (트랙 감상평)</label>
+                <textarea
+                  rows="3"
+                  oninput="onTrackFieldChange(${idx}, 'desc', this.value)"
+                  class="w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                >${escapeHtmlText(tr.desc)}</textarea>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function escapeHtmlAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function escapeHtmlText(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    /**
+     * Builds the exact JS object string with schema comments, indentation, and trailing comma.
+     * Popularity is automatically rating * 20 when rating is numeric.
+     */
+    function buildReviewObjectCode() {
+      const idRaw = document.getElementById('rev-id').value.trim();
+      const artistIdRaw = document.getElementById('rev-artist-id').value.trim();
+      const titleVal = document.getElementById('rev-title').value;
+      const coverUrlVal = document.getElementById('rev-cover-url').value;
+      const writerVal = document.getElementById('rev-writer').value;
+      const typeVal = document.getElementById('rev-type').value;
+      const genreVal = document.getElementById('rev-genre').value;
+      const ratingRaw = document.getElementById('rev-rating').value.trim();
+      const releaseDateVal = document.getElementById('rev-release-date').value;
+      const youtubeIdVal =
+        extractYoutubeId(document.getElementById('rev-youtube-id').value) ||
+        document.getElementById('rev-youtube-id').value.trim();
+      const summaryVal = document.getElementById('rev-summary').value;
+
+      const idVal = idRaw === '' ? 0 : parseInt(idRaw, 10) || 0;
+      const artistIdVal = artistIdRaw === '' ? 0 : parseInt(artistIdRaw, 10) || 0;
+
+      let ratingVal = 0;
+      let popVal = 0;
+      if (ratingRaw !== '') {
+        const parsedRating = Number(ratingRaw);
+        if (!Number.isNaN(parsedRating)) {
+          ratingVal = parsedRating;
+          popVal = computePopularityFromRating(parsedRating);
+        }
+      } else {
+        const manualPop = Number(document.getElementById('rev-popularity').value);
+        if (!Number.isNaN(manualPop)) {
+          popVal = manualPop;
+        }
+      }
+
+      const tracksLines = reviewTracks.map((tr) => {
+        const tNum = Number.isNaN(parseInt(tr.num, 10)) ? 1 : parseInt(tr.num, 10);
+        const tTitle = escapeJsString(tr.title);
+        const tCredits = escapeJsString(tr.credits);
+        const tDesc = escapeJsString(tr.desc);
+        const tYt = escapeJsString(extractYoutubeId(tr.youtubeId) || tr.youtubeId);
+
+        return [
+          '            {',
+          `                num: ${tNum},`,
+          `                title: "${tTitle}",`,
+          `                credits: "${tCredits}",`,
+          `                desc: "${tDesc}",`,
+          `                youtubeId: "${tYt}" // 트랙 전용 링크 (앨범 링크와 다르게 지정 가능)`,
+          '            }'
+        ].join('\n');
+      });
+
+      const lines = [
+        '{',
+        `        id: ${idVal},`,
+        `        artistId: ${artistIdVal},`,
+        `        title: "${escapeJsString(titleVal)}",`,
+        `        coverUrl: "${escapeJsString(coverUrlVal)}",`,
+        `        writer: "${escapeJsString(writerVal)}", // 작성 리스너`,
+        `        type: "${escapeJsString(typeVal)}",`,
+        `        genre: "${escapeJsString(genreVal)}",`,
+        `        rating: ${ratingVal}, // 앨범 평점 (트랙에는 평점 없음)`,
+        `        popularity: ${popVal},`,
+        `        releaseDate: "${escapeJsString(releaseDateVal)}",`,
+        `        youtubeId: "${escapeJsString(youtubeIdVal)}", // 앨범 대표 재생 링크`,
+        `        summary: "${escapeJsString(summaryVal)}",`,
+        '        scores: [',
+        '            ',
+        '        ],',
+        '        tracks: [',
+        tracksLines.join(',\n'),
+        '        ]',
+        '    },'
+      ];
+
+      return lines.join('\n');
+    }
+
+    function updateGeneratedCode() {
+      const code = buildReviewObjectCode();
+      const outputEl = document.getElementById('generated-code-output');
+      const lineCountEl = document.getElementById('code-line-count');
+      if (outputEl) {
+        outputEl.textContent = code;
+      }
+      if (lineCountEl) {
+        lineCountEl.textContent = `${code.split('\n').length} lines`;
+      }
+    }
+
+    function copyGeneratedCode() {
+      const code = buildReviewObjectCode();
+      const textarea = document.createElement('textarea');
+      textarea.value = code;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (_) {
+        copied = false;
+      }
+      textarea.remove();
+
+      if (copied) {
+        showToast('리뷰 JS 오브젝트 코드가 클립보드에 복사되었습니다.', 'success');
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(code)
+          .then(() => showToast('리뷰 JS 오브젝트 코드가 클립보드에 복사되었습니다.', 'success'))
+          .catch(() => showToast('복사에 실패했습니다. 코드 영역을 직접 선택해 복사해 주세요.', 'error'));
+      } else {
+        showToast('코드 영역을 직접 선택해 복사해 주세요.', 'error');
+      }
+    }
+
+    /**
+     * Populates sample review ('Your Favorite' by 려진) into both code generator and image card.
+     */
+    function loadSampleReviewData() {
+      const data = SAMPLE_REVIEW_DATA;
+      document.getElementById('rev-id').value = String(data.id);
+      document.getElementById('rev-artist-id').value = String(data.artistId);
+      document.getElementById('rev-title').value = data.title;
+      document.getElementById('rev-cover-url').value = data.coverUrl;
+      document.getElementById('rev-writer').value = data.writer;
+      document.getElementById('rev-type').value = data.type;
+      document.getElementById('rev-genre').value = data.genre;
+      document.getElementById('rev-rating').value = String(data.rating);
+      document.getElementById('rev-popularity').value = String(computePopularityFromRating(data.rating));
+      document.getElementById('rev-release-date').value = data.releaseDate;
+      document.getElementById('rev-youtube-id').value = data.youtubeId;
+      document.getElementById('rev-summary').value = data.summary;
+
+      reviewTracks = JSON.parse(JSON.stringify(data.tracks));
+      renderTracksEditor();
+      updateGeneratedCode();
+
+      // Also sync card fields with sample data
+      cardUploadedDataUrl = null;
+      document.getElementById('card-image-url').value = data.coverUrl;
+      document.getElementById('card-artist').value = data.artist;
+      document.getElementById('card-album').value = data.title;
+      document.getElementById('card-rating').value = String(data.rating);
+      document.getElementById('card-badge').value = '';
+      document.getElementById('card-footer').value = 'written by @2._.than';
+      renderReviewCardCanvas();
+
+      showToast('예시 데이터(Your Favorite - 려진)를 불러왔습니다.', 'success');
+    }
+
+    /**
+     * Clears every input across both tabs back to empty/blank state.
+     */
+    function clearAllBlank() {
+      cardUploadedDataUrl = null;
+      document.getElementById('card-image-url').value = '';
+      document.getElementById('card-artist').value = '';
+      document.getElementById('card-album').value = '';
+      document.getElementById('card-rating').value = '';
+      document.getElementById('card-badge').value = '';
+      document.getElementById('card-footer').value = '';
+      document.getElementById('card-file-input').value = '';
+
+      document.getElementById('rev-id').value = '';
+      document.getElementById('rev-artist-id').value = '';
+      document.getElementById('rev-title').value = '';
+      document.getElementById('rev-cover-url').value = '';
+      document.getElementById('rev-writer').value = '';
+      document.getElementById('rev-type').value = '';
+      document.getElementById('rev-genre').value = '';
+      document.getElementById('rev-rating').value = '';
+      document.getElementById('rev-popularity').value = '';
+      document.getElementById('rev-release-date').value = '';
+      document.getElementById('rev-youtube-id').value = '';
+      document.getElementById('rev-summary').value = '';
+
+      reviewTracks = [];
+      renderTracksEditor();
+      updateGeneratedCode();
+      renderReviewCardCanvas();
+
+      showToast('모든 입력란을 비웠습니다.');
+    }
+
+    /**
+     * =========================================================================
+     * INITIALIZATION (Starts completely blank on initial load)
+     * =========================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      updateGradientLabel();
+      renderReviewCardCanvas();
+      renderTracksEditor();
+      updateGeneratedCode();
+    });
+  </script>
+</body>
+</html>
